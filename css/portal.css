@@ -9,5 +9,9 @@ button.btn { cursor: pointer; font: inherit; font-weight: 600; }
 .chip { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--line); background: var(--surface-2); padding: 2px 8px; margin: 0 6px 6px 0; font-size: .9rem; }
 .chip button { background: none; border: 0; color: var(--accent-2); cursor: pointer; font: inherit; }
 .meta { color: var(--ink-soft); font-size: .95rem; margin: 2px 0; }
-.st-new { color: var(--accent-2); } .st-done { color: var(--ink-soft); }
 #msg { color: var(--accent-2); min-height: 1.4em; }
+
+.s-new { --sc: #FFC300; } .s-assigned { --sc: #3FA9FF; } .s-en_route { --sc: #FF7A29; } .s-on_site { --sc: #39FF9E; } .s-done { --sc: #7C8CA0; }
+.hud-panel[class*="s-"] { border-left: 4px solid var(--sc); }
+.badge { display: inline-block; font-family: 'Share Tech Mono', monospace; font-size: .78rem; padding: 2px 10px; margin: 0 8px 10px 0; color: #090D14; background: var(--sc); }
+.section-head > div { margin-top: 8px; }
