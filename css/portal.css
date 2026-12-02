@@ -19,3 +19,13 @@ button.btn { cursor: pointer; font: inherit; font-weight: 600; }
 .r-owner { --rc: #FFC300; } .r-ops { --rc: #FF3860; } .r-hr { --rc: #B98CFF; } .r-manager { --rc: #00E1FF; } .r-fleet { --rc: #FF7A29; } .r-trainer { --rc: #39FF9E; } .r-staff { --rc: #8CA0B9; }
 .hud-panel[class*="r-"] { border: 2px solid var(--rc); }
 .chip[class*="r-"] { border: 2px solid var(--rc); }
+
+.s-cleared { --sc: #7C8CA0; }
+.av { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; background: var(--surface-2); border: 2px solid var(--rc, var(--line)); font-family: 'Chakra Petch', sans-serif; font-weight: 700; vertical-align: middle; margin-right: 10px; }
+.av img { width: 100%; height: 100%; object-fit: cover; }
+.av.sm { width: 24px; height: 24px; font-size: .7rem; margin-right: 0; }
+.av.lg { width: 96px; height: 96px; font-size: 2rem; display: grid; margin-bottom: 12px; }
+.unit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.unit select { width: auto; } .unit .badge { margin: 0; }
+.chip .av { margin-right: 0; }
+button.chip { color: var(--accent-2); cursor: pointer; font: inherit; }
