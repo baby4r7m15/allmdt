@@ -29,7 +29,7 @@ async function boot() {
   if (!session) { $('#nav').hidden = true; return showLogin(); }
   const { data } = await db.from('employees').select('*').eq('id', session.user.id).maybeSingle();
   if (!data) { await db.auth.signOut(); return showLogin('This account is not set up as an employee.'); }
-  me = data; $('#nav').hidden = false; load();
+  me = { ...data, email: session.user.email }; $('#nav').hidden = false; load();
 }
 
 function showLogin(msg = '') {
@@ -46,8 +46,9 @@ async function load() {
     db.from('calls').select('*').order('created_at', { ascending: false }),
     db.from('call_assignments').select('*')]);
   D = { customers: c.data || [], employees: e.data || [], calls: k.data || [], assign: a.data || [] };
+  me = { ...me, ...(D.employees.find(x => x.id === me.id) || {}) };
   document.querySelectorAll('[data-tab]').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  $('#app').innerHTML = { active: viewActive, dispatch: viewCalls, customers: viewCustomers, employees: viewCrew }[tab]();
+  $('#app').innerHTML = { account: viewAccount, active: viewActive, dispatch: viewCalls, customers: viewCustomers, employees: viewCrew }[tab]();
 }
 
 const stLabel = s => s.replace('_', ' ');
@@ -55,14 +56,27 @@ const when = k => k.scheduled_at ? new Date(k.scheduled_at).toLocaleString() : '
 const crewOf = id => D.assign.filter(a => a.call_id === id).map(a => (D.employees.find(e => e.id === a.employee_id) || {}).name).filter(Boolean);
 const loc = iso => { if (!iso) return ''; const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
 
+const cid = k => 'C-' + String(k.call_number || 0).padStart(4, '0');
+const UNIT = ['assigned', 'en_route', 'on_site', 'cleared'];
+const initials = n => String(n || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+const avatar = (e, size = '') => `<span class="av r-${e.rank} ${size}">${e.avatar_url ? `<img src="${esc(e.avatar_url)}" alt="">` : esc(initials(e.name))}</span>`;
+
+function unitRows(k, edit) {
+  return D.assign.filter(a => a.call_id === k.id).map(a => {
+    const e = emp(a.employee_id), can = edit && (a.employee_id === me.id || isDisp());
+    return `<div class="unit"><span class="chip r-${e.rank}" title="${rankLabel(e.rank)}">${avatar(e, 'sm')}${esc(e.name)}</span><span class="badge s-${a.status}">${stLabel(a.status)}</span>
+      ${can ? `<select data-unit="${k.id}|${a.employee_id}" aria-label="Unit status">${UNIT.map(s => `<option value="${s}" ${s === a.status ? 'selected' : ''}>${stLabel(s)}</option>`).join('')}</select>` : ''}
+      ${edit && isDisp() ? `<button class="chip" data-unassign="${k.id}|${a.employee_id}" aria-label="Remove from call">x</button>` : ''}</div>`;
+  }).join('') || '<p class="meta">No crew assigned</p>';
+}
+
 function viewActive() {
   const list = D.calls.filter(k => k.status !== 'done').sort((a, b) => (a.scheduled_at || '9').localeCompare(b.scheduled_at || '9'));
   const legend = STATUSES.map(s => `<span class="badge s-${s}">${stLabel(s)}</span>`).join('');
   const cards = list.map(k => {
     const c = D.customers.find(x => x.id === k.customer_id) || {};
-    return `<div class="hud-panel s-${k.status}"><span class="badge s-${k.status}">${stLabel(k.status)}</span><h3>${esc(k.service)}</h3>
-      <p class="meta">${esc(c.name)} | ${esc(c.address)}</p><p class="meta">${when(k)}</p>
-      <p class="meta">Crew: ${esc(crewOf(k.id).join(', ') || 'unassigned')}</p></div>`;
+    return `<div class="hud-panel s-${k.status}"><p class="mono meta">${cid(k)}</p><span class="badge s-${k.status}">${stLabel(k.status)}</span><h3>${esc(k.service)}</h3>
+      <p class="meta">${esc(c.name)} | ${esc(c.address)}</p><p class="meta">${when(k)}</p>${unitRows(k, false)}</div>`;
   }).join('');
   return `<div class="section-head"><h2>Active calls</h2><div>${legend}</div></div><div class="grid">${cards || '<p class="meta">No active calls.</p>'}</div>`;
 }
@@ -74,24 +88,39 @@ function viewCalls() {
     <label>Scheduled<input name="scheduled_at" type="datetime-local"></label>
     <label>Notes<input name="notes"></label><button class="btn primary">Create call</button></form></div>` : '';
   const cards = D.calls.map(k => {
-    if (editing === k.id) return `<div class="hud-panel s-${k.status}"><h3>Edit call</h3><form id="edit-call" data-id="${k.id}" class="stack">
+    if (editing === k.id) return `<div class="hud-panel s-${k.status}"><h3>Edit call ${cid(k)}</h3><form id="edit-call" data-id="${k.id}" class="stack">
       <label>Customer<select name="customer_id">${D.customers.map(x => `<option value="${esc(x.id)}" ${x.id === k.customer_id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
       <label>Service<input name="service" required value="${esc(k.service)}"></label>
       <label>Scheduled<input name="scheduled_at" type="datetime-local" value="${loc(k.scheduled_at)}"></label>
       <label>Notes<input name="notes" value="${esc(k.notes)}"></label>
       <button class="btn primary">Save changes</button><button type="button" class="btn secondary" data-cancel>Cancel</button></form></div>`;
     const c = D.customers.find(x => x.id === k.customer_id) || {}, crew = D.assign.filter(a => a.call_id === k.id);
-    const chips = crew.map(a => `<span class="chip r-${emp(a.employee_id).rank}" title="${rankLabel(emp(a.employee_id).rank)}">${esc(emp(a.employee_id).name)}${isDisp() ? `<button data-unassign="${k.id}|${a.employee_id}" aria-label="Remove">x</button>` : ''}</span>`).join('');
     const free = D.employees.filter(e => !crew.some(a => a.employee_id === e.id));
-    return `<div class="hud-panel s-${k.status}"><span class="badge s-${k.status}">${stLabel(k.status)}</span><h3>${esc(k.service)}</h3>
+    return `<div class="hud-panel s-${k.status}"><p class="mono meta">${cid(k)}</p><span class="badge s-${k.status}">${stLabel(k.status)}</span><h3>${esc(k.service)}</h3>
       <p class="meta">${esc(c.name)} | ${esc(c.phone)}</p><p class="meta">${esc(c.address)}</p>
       <p class="meta">${when(k)}</p>${k.notes ? `<p class="meta">${esc(k.notes)}</p>` : ''}
-      <label>Status<select data-status="${k.id}">${STATUSES.map(s => `<option ${s === k.status ? 'selected' : ''} value="${s}">${stLabel(s)}</option>`).join('')}</select></label>
-      <p style="margin-top:12px">${chips || '<span class="meta">No crew assigned</span>'}</p>
+      ${isDisp() ? `<label>Call status<select data-status="${k.id}">${STATUSES.map(s => `<option ${s === k.status ? 'selected' : ''} value="${s}">${stLabel(s)}</option>`).join('')}</select></label>` : ''}
+      <div style="margin-top:12px">${unitRows(k, true)}</div>
       ${isDisp() ? `<label>Assign<select data-assign="${k.id}"><option value="">Choose employee</option>${opts(free, e => `${e.name} (${rankLabel(e.rank)})`)}</select></label>
       <p style="margin-top:12px"><button class="btn secondary" data-edit="${k.id}">Edit</button> <button class="btn secondary" data-del="calls|${k.id}">Delete</button></p>` : ''}</div>`;
   }).join('');
   return `<div class="section-head"><h2>Calls</h2></div>${form}<div class="grid">${cards || '<p class="meta">No calls yet.</p>'}</div>`;
+}
+
+function viewAccount() {
+  const active = D.assign.filter(a => a.employee_id === me.id && a.status !== 'cleared').length;
+  return `<div class="section-head"><h2>My account</h2></div><div class="grid">
+    <div class="hud-panel r-${me.rank}">${avatar(me, 'lg')}<h3>${esc(me.name)}</h3><p class="meta">${rankLabel(me.rank)} | ${esc(me.email)}</p><p class="meta">${active} active call assignments</p>
+      <form id="avatar-form" class="stack"><label>Profile icon<input type="file" name="icon" accept="image/*" required></label><button class="btn primary">Upload icon</button></form></div>
+    <div class="hud-panel"><h3>Profile</h3><form id="profile" class="stack"><label>Display name<input name="name" required value="${esc(me.name)}"></label><button class="btn primary">Save name</button></form></div>
+    <div class="hud-panel"><h3>Change password</h3><form id="pw" class="stack"><label>New password<input name="password" type="password" minlength="6" required autocomplete="new-password"></label><button class="btn primary">Update password</button></form></div></div>`;
+}
+
+async function resize(file) {
+  const img = await createImageBitmap(file), n = 256, m = Math.min(img.width, img.height), c = document.createElement('canvas');
+  c.width = c.height = n;
+  c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, n, n);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
 }
 
 function viewCustomers() {
@@ -109,7 +138,7 @@ function viewCrew() {
     <label>Temporary password<input name="password" type="text" minlength="6" required></label>
     <label>Rank<select name="rank">${rankOpts('staff')}</select></label><button class="btn primary">Add employee</button></form></div>` : '';
   const legend = RANKS.map(r => `<span class="chip r-${r}">${rankLabel(r)}</span>`).join('');
-  const cards = D.employees.slice().sort((a, b) => RANKS.indexOf(a.rank) - RANKS.indexOf(b.rank) || a.name.localeCompare(b.name)).map(e => `<div class="hud-panel r-${e.rank}"><h3>${esc(e.name)}</h3>
+  const cards = D.employees.slice().sort((a, b) => RANKS.indexOf(a.rank) - RANKS.indexOf(b.rank) || a.name.localeCompare(b.name)).map(e => `<div class="hud-panel r-${e.rank}">${avatar(e)}<h3 style="display:inline">${esc(e.name)}</h3>
     <p class="meta">${rankLabel(e.rank)} | ${D.assign.filter(a => a.employee_id === e.id).length} assigned calls</p>
     ${isDisp() && e.id !== me.id ? `<label>Rank<select data-rank="${e.id}">${rankOpts(e.rank)}</select></label>
     <p style="margin-top:12px"><button class="btn secondary" data-delemp="${e.id}">Remove</button></p>` : ''}</div>`).join('');
@@ -126,6 +155,17 @@ document.addEventListener('submit', async ev => {
   }
   if (f.id === 'new-call') { v.scheduled_at = v.scheduled_at ? new Date(v.scheduled_at).toISOString() : null; await db.from('calls').insert(v); }
   if (f.id === 'edit-call') { v.scheduled_at = v.scheduled_at ? new Date(v.scheduled_at).toISOString() : null; await db.from('calls').update(v).eq('id', f.dataset.id); editing = null; }
+  if (f.id === 'profile') await db.from('employees').update({ name: v.name }).eq('id', me.id);
+  if (f.id === 'pw') { const { error } = await db.auth.updateUser({ password: v.password }); alert(error ? error.message : 'Password updated.'); f.reset(); }
+  if (f.id === 'avatar-form') {
+    const file = f.elements.icon.files[0];
+    if (file) try {
+      const path = `${me.id}/avatar.jpg`;
+      const up = await db.storage.from('avatars').upload(path, await resize(file), { upsert: true, contentType: 'image/jpeg' });
+      if (up.error) throw up.error;
+      await db.from('employees').update({ avatar_url: db.storage.from('avatars').getPublicUrl(path).data.publicUrl + '?v=' + Date.now() }).eq('id', me.id);
+    } catch (err) { alert(err.message || 'Upload failed'); }
+  }
   if (f.id === 'new-emp') await fn(v);
   if (f.id === 'new-customer') await db.from('customers').insert(v);
   load();
@@ -135,7 +175,11 @@ document.addEventListener('change', async ev => {
   const t = ev.target;
   if (t.dataset.rank) await db.from('employees').update({ rank: t.value }).eq('id', t.dataset.rank);
   else if (t.dataset.status) await db.from('calls').update({ status: t.value }).eq('id', t.dataset.status);
-  else if (t.dataset.assign && t.value) {
+  else if (t.dataset.unit) {
+    const [c, e] = t.dataset.unit.split('|');
+    const { error } = await db.from('call_assignments').update({ status: t.value }).eq('call_id', c).eq('employee_id', e);
+    if (error) alert(error.message);
+  } else if (t.dataset.assign && t.value) {
     await db.from('call_assignments').insert({ call_id: t.dataset.assign, employee_id: t.value });
     await db.from('calls').update({ status: 'assigned' }).eq('id', t.dataset.assign).eq('status', 'new');
   } else return;
