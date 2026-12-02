@@ -1,0 +1,13 @@
+main.wrap { padding-top: 36px; padding-bottom: 64px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 22px; margin-top: 24px; }
+form.stack { display: grid; gap: 12px; max-width: 520px; }
+form.row { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); max-width: none; align-items: end; }
+label { font-family: 'Share Tech Mono', monospace; font-size: .8rem; color: var(--ink-soft); display: grid; gap: 4px; }
+input, select, textarea { background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); padding: 9px 10px; font: inherit; width: 100%; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); }
+button.btn { cursor: pointer; font: inherit; font-weight: 600; }
+.chip { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--line); background: var(--surface-2); padding: 2px 8px; margin: 0 6px 6px 0; font-size: .9rem; }
+.chip button { background: none; border: 0; color: var(--accent-2); cursor: pointer; font: inherit; }
+.meta { color: var(--ink-soft); font-size: .95rem; margin: 2px 0; }
+.st-new { color: var(--accent-2); } .st-done { color: var(--ink-soft); }
+#msg { color: var(--accent-2); min-height: 1.4em; }
