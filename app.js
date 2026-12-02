@@ -1,6 +1,6 @@
 // Fill these two in from Supabase > Project Settings > API. The anon key is safe to expose; RLS protects the data.
-const SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';
-const SUPABASE_ANON_KEY = 'YOUR-ANON-KEY';
+const SUPABASE_URL = 'https://gwpxlxdwbzsgbdrsiwsb.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_oEVXmqKthoEh4kOeHeXLJg_hykSpBV3';
 
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const STATUSES = ['new', 'assigned', 'en_route', 'on_site', 'done'];
