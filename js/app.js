@@ -12,7 +12,17 @@ const mo = new Date().getMonth();
 document.documentElement.dataset.season = mo >= 2 && mo <= 4 ? 'spring' : mo <= 7 && mo >= 5 ? 'summer' : mo <= 10 && mo >= 8 ? 'autumn' : 'winter';
 
 let me = null, tab = 'dispatch', D = {}, editing = null;
-const isDisp = () => me && me.role === 'dispatcher';
+const DISPATCH = ['owner', 'ops', 'hr', 'manager', 'fleet'], RANKS = [...DISPATCH, 'trainer', 'staff'];
+const rankLabel = r => !r ? 'Staff' : (r === 'ops' || r === 'hr') ? r.toUpperCase() : r[0].toUpperCase() + r.slice(1);
+const emp = id => D.employees.find(e => e.id === id) || {};
+const isDisp = () => me && DISPATCH.includes(me.rank);
+async function fn(body) {
+  const { error } = await db.functions.invoke('manage-employee', { body });
+  if (!error) return true;
+  const j = error.context ? await error.context.json().catch(() => null) : null;
+  alert((j && j.error) || error.message);
+  return false;
+}
 
 async function boot() {
   const { data: { session } } = await db.auth.getSession();
@@ -71,14 +81,14 @@ function viewCalls() {
       <label>Notes<input name="notes" value="${esc(k.notes)}"></label>
       <button class="btn primary">Save changes</button><button type="button" class="btn secondary" data-cancel>Cancel</button></form></div>`;
     const c = D.customers.find(x => x.id === k.customer_id) || {}, crew = D.assign.filter(a => a.call_id === k.id);
-    const chips = crew.map(a => `<span class="chip">${esc((D.employees.find(e => e.id === a.employee_id) || {}).name)}${isDisp() ? `<button data-unassign="${k.id}|${a.employee_id}" aria-label="Remove">x</button>` : ''}</span>`).join('');
+    const chips = crew.map(a => `<span class="chip r-${emp(a.employee_id).rank}" title="${rankLabel(emp(a.employee_id).rank)}">${esc(emp(a.employee_id).name)}${isDisp() ? `<button data-unassign="${k.id}|${a.employee_id}" aria-label="Remove">x</button>` : ''}</span>`).join('');
     const free = D.employees.filter(e => !crew.some(a => a.employee_id === e.id));
     return `<div class="hud-panel s-${k.status}"><span class="badge s-${k.status}">${stLabel(k.status)}</span><h3>${esc(k.service)}</h3>
       <p class="meta">${esc(c.name)} | ${esc(c.phone)}</p><p class="meta">${esc(c.address)}</p>
       <p class="meta">${when(k)}</p>${k.notes ? `<p class="meta">${esc(k.notes)}</p>` : ''}
       <label>Status<select data-status="${k.id}">${STATUSES.map(s => `<option ${s === k.status ? 'selected' : ''} value="${s}">${stLabel(s)}</option>`).join('')}</select></label>
       <p style="margin-top:12px">${chips || '<span class="meta">No crew assigned</span>'}</p>
-      ${isDisp() ? `<label>Assign<select data-assign="${k.id}"><option value="">Choose employee</option>${opts(free, e => e.name)}</select></label>
+      ${isDisp() ? `<label>Assign<select data-assign="${k.id}"><option value="">Choose employee</option>${opts(free, e => `${e.name} (${rankLabel(e.rank)})`)}</select></label>
       <p style="margin-top:12px"><button class="btn secondary" data-edit="${k.id}">Edit</button> <button class="btn secondary" data-del="calls|${k.id}">Delete</button></p>` : ''}</div>`;
   }).join('');
   return `<div class="section-head"><h2>Calls</h2></div>${form}<div class="grid">${cards || '<p class="meta">No calls yet.</p>'}</div>`;
@@ -93,8 +103,17 @@ function viewCustomers() {
 }
 
 function viewCrew() {
-  return `<div class="section-head"><h2>Crew</h2></div><div class="grid">${D.employees.map(e => `<div class="hud-panel"><h3>${esc(e.name)}</h3>
-    <p class="meta">${esc(e.role)} | ${D.assign.filter(a => a.employee_id === e.id).length} active assignments</p></div>`).join('')}</div>`;
+  const rankOpts = sel => RANKS.map(r => `<option value="${r}" ${r === sel ? 'selected' : ''}>${rankLabel(r)}</option>`).join('');
+  const form = isDisp() ? `<div class="hud-panel"><h3>Add employee</h3><form id="new-emp" class="stack row">
+    <label>Name<input name="name" required></label><label>Email<input name="email" type="email" required></label>
+    <label>Temporary password<input name="password" type="text" minlength="6" required></label>
+    <label>Rank<select name="rank">${rankOpts('staff')}</select></label><button class="btn primary">Add employee</button></form></div>` : '';
+  const legend = RANKS.map(r => `<span class="chip r-${r}">${rankLabel(r)}</span>`).join('');
+  const cards = D.employees.slice().sort((a, b) => RANKS.indexOf(a.rank) - RANKS.indexOf(b.rank) || a.name.localeCompare(b.name)).map(e => `<div class="hud-panel r-${e.rank}"><h3>${esc(e.name)}</h3>
+    <p class="meta">${rankLabel(e.rank)} | ${D.assign.filter(a => a.employee_id === e.id).length} assigned calls</p>
+    ${isDisp() && e.id !== me.id ? `<label>Rank<select data-rank="${e.id}">${rankOpts(e.rank)}</select></label>
+    <p style="margin-top:12px"><button class="btn secondary" data-delemp="${e.id}">Remove</button></p>` : ''}</div>`).join('');
+  return `<div class="section-head"><h2>Crew</h2><div>${legend}</div></div>${form}<div class="grid">${cards}</div>`;
 }
 
 document.addEventListener('submit', async ev => {
@@ -107,13 +126,15 @@ document.addEventListener('submit', async ev => {
   }
   if (f.id === 'new-call') { v.scheduled_at = v.scheduled_at ? new Date(v.scheduled_at).toISOString() : null; await db.from('calls').insert(v); }
   if (f.id === 'edit-call') { v.scheduled_at = v.scheduled_at ? new Date(v.scheduled_at).toISOString() : null; await db.from('calls').update(v).eq('id', f.dataset.id); editing = null; }
+  if (f.id === 'new-emp') await fn(v);
   if (f.id === 'new-customer') await db.from('customers').insert(v);
   load();
 });
 
 document.addEventListener('change', async ev => {
   const t = ev.target;
-  if (t.dataset.status) await db.from('calls').update({ status: t.value }).eq('id', t.dataset.status);
+  if (t.dataset.rank) await db.from('employees').update({ rank: t.value }).eq('id', t.dataset.rank);
+  else if (t.dataset.status) await db.from('calls').update({ status: t.value }).eq('id', t.dataset.status);
   else if (t.dataset.assign && t.value) {
     await db.from('call_assignments').insert({ call_id: t.dataset.assign, employee_id: t.value });
     await db.from('calls').update({ status: 'assigned' }).eq('id', t.dataset.assign).eq('status', 'new');
@@ -122,12 +143,17 @@ document.addEventListener('change', async ev => {
 });
 
 document.addEventListener('click', async ev => {
-  const t = ev.target.closest('[data-tab],[data-unassign],[data-edit],[data-cancel],[data-del],#logout'); if (!t) return;
+  const t = ev.target.closest('[data-tab],[data-unassign],[data-edit],[data-cancel],[data-del],[data-delemp],#logout'); if (!t) return;
   ev.preventDefault();
   if (t.id === 'logout') { await db.auth.signOut(); me = null; return boot(); }
   if (t.dataset.tab) { tab = t.dataset.tab; editing = null; return load(); }
   if (t.dataset.edit) { editing = t.dataset.edit; return load(); }
   if ('cancel' in t.dataset) { editing = null; return load(); }
+  if (t.dataset.delemp) {
+    if (!confirm('Remove this employee? They lose portal access and are taken off all calls.')) return;
+    await fn({ action: 'delete', id: t.dataset.delemp });
+    return load();
+  }
   if (t.dataset.del) {
     const [table, id] = t.dataset.del.split('|');
     if (!confirm(table === 'customers' ? 'Delete this customer and all of their calls? This cannot be undone.' : 'Delete this call? This cannot be undone.')) return;
