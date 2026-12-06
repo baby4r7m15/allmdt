@@ -229,4 +229,76 @@ document.addEventListener('submit', async ev => {
       const path = `${me.id}/avatar.jpg`;
       const up = await db.storage.from('avatars').upload(path, await resize(file), { upsert: true, contentType: 'image/jpeg' });
       if (up.error) throw up.error;
-      await db.from('employees').update({ ava
+      await db.from('employees').update({ avatar_url: db.storage.from('avatars').getPublicUrl(path).data.publicUrl + '?v=' + Date.now() }).eq('id', me.id);
+    } catch (err) { alert(err.message || 'Upload failed'); }
+  }
+  load();
+});
+
+document.addEventListener('change', async ev => {
+  const t = ev.target, d = t.dataset;
+  if (d.rank) await db.from('employees').update({ rank: t.value }).eq('id', d.rank);
+  else if (d.phone) await db.from('employee_phones').upsert({ employee_id: d.phone, phone: t.value || null });
+  else if (d.assign && t.value) {
+    await db.from('call_assignments').insert({ call_id: d.assign, employee_id: t.value });
+    await db.from('calls').update({ status: 'assigned' }).eq('id', d.assign).eq('status', 'new');
+  } else return;
+  load();
+});
+
+document.addEventListener('input', ev => {
+  if (ev.target.id !== 'search') return;
+  const q = ev.target.value.toLowerCase();
+  document.querySelectorAll('.crow[data-s]').forEach(r => { r.hidden = !r.dataset.s.includes(q); });
+});
+
+document.addEventListener('click', async ev => {
+  const t = ev.target.closest('[data-tab],[data-sel],[data-back],[data-new],[data-closed],[data-edit],[data-cancel],[data-del],[data-unit],[data-cstatus],[data-unassign],[data-ack],[data-delemp],[data-goto],[data-logout]');
+  if (!t) return; ev.preventDefault();
+  const d = t.dataset;
+  if (d.tab) { tab = d.tab; mode = null; return render(); }
+  if (d.sel) { sel = d.sel; mode = null; return render(); }
+  if ('back' in d) { sel = null; mode = null; return render(); }
+  if (d.goto) { tab = 'calls'; sel = d.goto; mode = null; showClosed = false; return render(); }
+  if ('new' in d) { mode = 'new'; sel = null; return render(); }
+  if ('closed' in d) { showClosed = !showClosed; sel = null; return render(); }
+  if ('edit' in d) { mode = 'edit'; return render(); }
+  if ('cancel' in d) { mode = null; return render(); }
+  if ('logout' in d) { if (chan) { db.removeChannel(chan); chan = null; } $('#modal')?.remove(); await db.auth.signOut(); me = null; return boot(); }
+  if (d.ack) {
+    dismissed.add(d.ack);
+    await db.from('call_assignments').update({ acknowledged_at: new Date().toISOString() }).eq('call_id', d.ack).eq('employee_id', me.id);
+    $('#modal')?.remove(); return load();
+  }
+  if (d.unit) {
+    const [c, e, s] = d.unit.split('|');
+    const { error } = await db.from('call_assignments').update({ status: s }).eq('call_id', c).eq('employee_id', e);
+    if (error) alert(error.message); return load();
+  }
+  if (d.cstatus) {
+    const [c, s] = d.cstatus.split('|');
+    await db.from('calls').update({ status: s }).eq('id', c);
+    if (s === 'done') { await db.from('call_assignments').update({ status: 'cleared' }).eq('call_id', c); sel = null; }
+    return load();
+  }
+  if (d.unassign) { const [c, e] = d.unassign.split('|'); await db.from('call_assignments').delete().eq('call_id', c).eq('employee_id', e); return load(); }
+  if (d.delemp) {
+    if (!confirm('Remove this employee? They lose portal access and are taken off all calls.')) return;
+    await fn({ action: 'delete', id: d.delemp }); return load();
+  }
+  if (d.del) {
+    const [table, id] = d.del.split('|');
+    if (!confirm(table === 'customers' ? 'Delete this customer and all of their calls? This cannot be undone.' : 'Delete this call? This cannot be undone.')) return;
+    const { error } = await db.from(table).delete().eq('id', id);
+    if (error) alert(error.message); if (table === 'calls') { sel = null; mode = null; } return load();
+  }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !me) return;
+  if (chan) { db.removeChannel(chan); chan = null; }
+  subscribe(); load();
+});
+setInterval(() => { if (me && !document.hidden && !typing()) load(); }, 60000);
+
+boot();
