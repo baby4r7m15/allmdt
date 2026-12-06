@@ -1,6 +1,6 @@
 // Network-first: always tries the live site so updates show up, falls back to cache if the connection drops.
-const CACHE = 'artemis-mdt-v1';
-const SHELL = ['./', 'index.html', 'css/style.css', 'css/portal.css', 'js/app.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'artemis-mdt-v2';
+const SHELL = ['./', 'index.html', 'css/style.css', 'css/portal.css', 'js/app.js', 'js/config.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
