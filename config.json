@@ -1,0 +1,3 @@
+// Paste your Supabase values here ONCE. Future updates to app.js won't touch this file.
+const SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';
+const SUPABASE_ANON_KEY = 'YOUR-ANON-KEY';
