@@ -1,4 +1,5 @@
-const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const CONFIGURED = typeof SUPABASE_URL !== 'undefined' && typeof SUPABASE_ANON_KEY !== 'undefined' && !/YOUR-/.test(SUPABASE_URL + SUPABASE_ANON_KEY);
+const db = CONFIGURED ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 const CALL_ST = ['new', 'assigned', 'en_route', 'on_site', 'done'], UNIT_ST = ['assigned', 'en_route', 'on_site', 'cleared'];
 const LBL = { new: 'NEW', assigned: 'ASSIGNED', en_route: 'EN ROUTE', on_site: 'ON SITE', done: 'DONE', cleared: 'CLEARED' };
 const DISPATCH = ['owner', 'ops', 'hr', 'manager', 'fleet'], RANKS = [...DISPATCH, 'trainer', 'staff'];
@@ -29,6 +30,7 @@ const mine = k => unitsOf(k.id).find(a => a.employee_id === me.id);
 const typing = () => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA)$/.test(a.tagName); };
 
 async function boot() {
+  if (!CONFIGURED) { $('#app').innerHTML = '<div class="hud-panel"><h3>SETUP NEEDED</h3><p class="meta">Open js/config.js in the repo and paste your Supabase project URL and publishable key, then reload.</p></div>'; return; }
   try {
     const { data: { session } } = await db.auth.getSession();
     if (!session) { $('#nav').hidden = true; return showLogin(); }
@@ -227,13 +229,4 @@ document.addEventListener('submit', async ev => {
       const path = `${me.id}/avatar.jpg`;
       const up = await db.storage.from('avatars').upload(path, await resize(file), { upsert: true, contentType: 'image/jpeg' });
       if (up.error) throw up.error;
-      await db.from('employees').update({ avatar_url: db.storage.from('avatars').getPublicUrl(path).data.publicUrl + '?v=' + Date.now() }).eq('id', me.id);
-    } catch (err) { alert(err.message || 'Upload failed'); }
-  }
-  load();
-});
-
-document.addEventListener('change', async ev => {
-  const t = ev.target, d = t.dataset;
-  if (d.rank) await db.from('employees').update({ rank: t.value }).eq('id', d.rank);
-  else if (d.phone) await db.from
+      await db.from('employees').update({ ava
