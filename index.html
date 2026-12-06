@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Artemis Lawn and Leaf | Dispatch</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Artemis CAD</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#090D14">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -16,13 +16,15 @@
 </head>
 <body>
 <header class="site-header"><div class="wrap">
-  <div class="brand-group"><span class="brand">AL&L Dispatch</span><span class="status-pill"><span class="dot"></span>MDT ONLINE</span></div>
-  <nav class="site-nav" id="nav" hidden>
-    <a href="#" data-tab="active">Active</a><a href="#" data-tab="dispatch">Calls</a><a href="#" data-tab="customers">Customers</a><a href="#" data-tab="employees">Crew</a><a href="#" data-tab="log" id="nav-log" hidden>Log</a><a href="#" data-tab="account">Account</a><a href="#" id="logout">Sign out</a>
-  </nav>
+  <div class="brand-group"><span class="brand">ARTEMIS CAD</span><span class="status-pill"><span class="dot"></span><span id="clock">--</span></span></div>
+  <div id="who" class="mono"></div>
 </div></header>
-<main class="wrap" id="app"></main>
+<main class="wrap" id="app"><p class="meta mono">LOADING...</p></main>
+<nav class="tabbar" id="nav" hidden>
+  <a href="#" data-tab="calls">CALLS</a><a href="#" data-tab="customers">CUSTOMERS</a><a href="#" data-tab="units">UNITS</a><a href="#" data-tab="log">LOG</a><a href="#" data-tab="me">ME</a>
+</nav>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="js/config.js"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
 <script src="js/app.js"></script>
 </body>
