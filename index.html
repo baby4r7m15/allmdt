@@ -23,6 +23,14 @@
 <nav class="tabbar" id="nav" hidden>
   <a href="#" data-tab="calls">CALLS</a><a href="#" data-tab="customers">CUSTOMERS</a><a href="#" data-tab="units">UNITS</a><a href="#" data-tab="log">LOG</a><a href="#" data-tab="me">ME</a>
 </nav>
+<script>
+window.addEventListener('error', function (e) {
+  var a = document.getElementById('app');
+  if (!a || a.textContent.indexOf('LOADING') === -1) return;
+  var m = e.message || ('Could not load ' + ((e.target && (e.target.src || e.target.href)) || 'a file'));
+  a.innerHTML = '<div class="hud-panel"><h3>STARTUP ERROR</h3><p class="meta">' + String(m).replace(/</g, '&lt;') + '</p></div>';
+}, true);
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="js/config.js"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
